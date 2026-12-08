@@ -1,4 +1,4 @@
-@startuml
+git@startuml
 skinparam dpi 150
 skinparam classAttributeIconSize 0
 hide empty members
@@ -27,19 +27,111 @@ abstract class Item {
   + getCatalogueNumber() : String
 }
 
-' TODO: add boxes for Book and DVD. What differs between them — a whole class,
-'       or just the value of a loan-period field?
+interface Borrowable {
+  + getLoanPeriodDays() : int
+  + isOnLoan() : boolean
+  + borrow(member : Member) : void
+  + returnItem() : void
+  + placeHold(member : Member) : Hold
+}
 
-' TODO: reference-only items cannot be borrowed at all. Decide how to say that
-'       in the diagram: a subclass, or an interface (e.g. "Borrowable") that
-'       only some items realize?
+abstract class BorrowableItem {
+  - loanPeriodDays : int
+  - borrower : Member
+  + getLoanPeriodDays() : int
+  + isOnLoan() : boolean
+  + borrow(member : Member) : void
+  + returnItem() : void
+  + placeHold(member : Member) : Hold
+}
 
-' TODO: add Member and Librarian. What do they have in common? Add the common
-'       supertype if you think one is warranted.
+class Book {
+  + Book(title : String, catalogueNumber : String)
+}
 
-' TODO: add whatever represents a hold, and connect it to the classes that need
-'       to know about it.
+class DVD {
+  + DVD(title : String, catalogueNumber : String)
+}
 
-' TODO: add the arrows between all of your types.
+class ReferenceItem
+
+class Member {
+  - memberNumber : String
+  - lateFee : double
+  + login(memberNumber : String) : boolean
+  + borrow(item : Borrowable) : void
+  + placeHold(item : Borrowable) : Hold
+  + waiveLateFee() : void
+}
+
+class Librarian {
+  + addItem(catalogue : Catalogue, item : Item) : void
+  + waiveLateFee(member : Member) : void
+}
+
+class Catalogue {
+  + addItem(item : Item) : void
+  + findItem(catalogueNumber : String) : Item
+}
+
+class Hold {
+  - placedAt : LocalDateTime
+}
+
+Item <|-- BorrowableItem
+Borrowable <|.. BorrowableItem
+BorrowableItem <|-- Book
+BorrowableItem <|-- DVD
+Item <|-- ReferenceItem
+Catalogue "1" o-- "0..*" Item : indexes
+BorrowableItem "0..*" --> "0..1" Member : borrower
+BorrowableItem "1" -- "0..*" Hold : ordered holds
+Member "1" -- "0..*" Hold : places
+Member ..> Borrowable : borrows / requests hold
+Librarian ..> Catalogue : adds items
+Librarian ..> Member : waives fee
+
+note right of Book
+  Sets inherited loanPeriodDays to 21.
+end note
+note right of DVD
+  Sets inherited loanPeriodDays to 7.
+end note
+note right of ReferenceItem
+  Does not implement Borrowable.
+  Cannot be borrowed or placed on hold.
+end note
+note bottom of Catalogue
+  Catalogue numbers must be unique.
+end note
+note bottom of BorrowableItem
+  isOnLoan() is true when borrower is not null.
+  borrow() requires no current borrower.
+  returnItem() clears the borrower.
+  placeHold() requires an active loan and
+  records a Hold for the requesting member.
+end note
+
+' Noun analysis: retain Item, Book, DVD, ReferenceItem, Member, Librarian,
+' Catalogue and Hold. Library is the system boundary, not another entity.
+' Title, catalogue number, member number, loan period and late fee are values.
+' No Person superclass: the specification gives no shared fields or behaviour
+' for Member and Librarian. Add one only when shared requirements emerge.
+' Books and DVDs share implementation in BorrowableItem; their constructors
+' set different loan-period values. Separate types retain the domain names.
+'
+' Responsibilities: Member requests login/borrowing/holds; BorrowableItem
+' maintains loan state and holds; Catalogue finds/adds uniquely numbered items;
+' Librarian initiates additions and fee waivers; Member stores its late fee.
+'
+' Hold scenario: Member finds an Item through Catalogue, checks it is Borrowable,
+' then calls placeHold. BorrowableItem checks isOnLoan(), creates a Hold linked
+' to itself and the Member, and retains it in its ordered holds association.
+' An unavailable operation or a non-loaned item is rejected without a new Hold.
+'
+' Loan-state ownership: BorrowableItem is the single source of truth here.
+' Alternatively Catalogue could maintain a central loan map, making global
+' queries easy but coupling it to borrowing. A separate Loan entity would
+' support due dates/history, but those are beyond the current specification.
 
 @enduml
