@@ -45,7 +45,7 @@ public class Gotchas {
     //       nothing is shared with `grid`.
     int[][] copy = grid.clone();
     for (int i = 0; i< grid.length; i ++){
-      copy[i].clone();
+      copy[i] = grid[i].clone();
     }
     return copy;
   }
